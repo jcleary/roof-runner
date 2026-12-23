@@ -124,7 +124,7 @@
 <body>
 <div class="wrap">
   <h1>Rooftop Runner</h1>
-  <p class="goal">Fill your backpack with the exact secret number of each coin colour to clear the roof &mdash; one too many and you lose the lot. Mind the gaps and the bats.</p>
+  <p class="goal">Fill your backpack with the exact secret number of each key colour to clear the roof &mdash; one too many and you lose the lot. Mind the gaps and the bats.</p>
   <div id="game"></div>
   <div class="legend">
     <span><b>Move</b> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd></span>
@@ -152,7 +152,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 25</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 26</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -248,29 +248,12 @@ const BAT_B = [
 // building extends to the bottom of the screen instead of just showing its
 // rooftop edge.
 
-// Exit door (a neon portal) -- 10 x 15. Palette: k outline, f frame, d dark
-// doorway, g glowing core. Revealed once every coin target is met.
-const DOOR = [
-  "..kkkkkk..",
-  ".kffffffk.",
-  "kfddddddfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfdggggdfk",
-  "kfddddddfk",
-  ".kffffffk.",
-  "..kkkkkk..",
-];
+// Exit door is now AI-generated pixel art, loaded as an image (see
+// preload()): assets/sprites/door/door.png. Revealed once every coin
+// target is met.
 
 const PALETTES = {
   bat:    { k:"#241033", w:"#ff4d5e", m:"#5a3a7a" },
-  door:   { k:"#1a0a24", f:"#48f2c2", d:"#1c0f2e", g:"#ff3ea5" },
 };
 
 /* The four collectible coin types. `target` is the EXACT count of that coin
@@ -375,6 +358,7 @@ class GameScene extends Phaser.Scene {
     this.load.image("coin_diamond", "assets/sprites/keys/coin_diamond.png");
     this.load.image("coin_square", "assets/sprites/keys/coin_square.png");
     this.load.image("coin_star", "assets/sprites/keys/coin_star.png");
+    this.load.image("door", "assets/sprites/door/door.png");
   }
 
   create() {
@@ -383,7 +367,6 @@ class GameScene extends Phaser.Scene {
     // --- build every texture in code ---
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
     drawSprite(this, "bat_b",       BAT_B,       PALETTES.bat);
-    drawSprite(this, "door",        DOOR,        PALETTES.door);
 
     this.anims.create({ key: "run",  frames: [{ key: "run1" }, { key: "run2" }, { key: "run3" }, { key: "run4" }], frameRate: 10, repeat: -1 });
     this.anims.create({ key: "flap", frames: [{ key: "bat_a" }, { key: "bat_b" }],       frameRate: 7, repeat: -1 });
@@ -543,7 +526,7 @@ class GameScene extends Phaser.Scene {
 
     // --- door hint banner (shown once every coin target is met; doesn't
     // freeze play -- the player just keeps running to reach the door) ---
-    this.doorHint = this.add.text(0, 80, "ALL COINS COLLECTED -- GET TO THE DOOR!", {
+    this.doorHint = this.add.text(0, 80, "ALL KEYS COLLECTED -- GET TO THE DOOR!", {
       fontFamily: "monospace", fontSize: "13px", color: "#6dff6d", fontStyle: "bold",
     }).setOrigin(0.5, 0).setDepth(60).setResolution(2).setStroke("#1a0a24", 4).setVisible(false);
     hud.push(this.doorHint);
@@ -752,14 +735,14 @@ class GameScene extends Phaser.Scene {
   spawnCoinAtSlot(slotIndex, typeIndex) {
     const slot = this.coinSlots[slotIndex];
     const type = COIN_TYPES[typeIndex];
-    const c = this.coins.create(slot.x, slot.y, type.key).setDepth(6);
+    const c = this.coins.create(slot.x, slot.y, type.key).setDepth(6).setScale(1.2); // keys read a little clearer sized up ~20%
     c.body.setAllowGravity(false);
     c.body.setSize(16, 16, true);
     c.setData("slotIndex", slotIndex);
     c.setData("typeIndex", typeIndex);
     this.worldLayer.add(c);
-    // fake the spin by yo-yoing scaleX through zero
-    this.tweens.add({ targets: c, scaleX: -1, duration: 520, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    // fake the spin by yo-yoing scaleX through zero (keep the same 1.2 magnitude so it doesn't shrink mid-spin)
+    this.tweens.add({ targets: c, scaleX: -1.2, duration: 520, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     slot.sprite = c;
     slot.active = true;
     slot.typeIndex = typeIndex;
@@ -963,7 +946,7 @@ class GameScene extends Phaser.Scene {
 
     this.gameState = "penalty";
     this.penaltyIcon.setTexture(type.key);
-    this.penaltyLabel2.setText(`${type.target} IS THE MAX\nNUMBER OF ${type.name.toUpperCase()} COINS`);
+    this.penaltyLabel2.setText(`${type.target} IS THE MAX\nNUMBER OF ${type.name.toUpperCase()} KEYS`);
     this.ovBg.setVisible(true);
     this.penaltyLabel1.setVisible(true);
     this.penaltyIcon.setVisible(true);
@@ -1184,6 +1167,11 @@ class PuzzleScene extends Phaser.Scene {
     this.carriedScore = (data && data.score) || 0;
   }
 
+  preload() {
+    this.load.image("plow", "assets/sprites/level2/plow.png");
+    this.load.image("safe", "assets/sprites/level2/safe.png");
+  }
+
   create() {
     const KC = Phaser.Input.Keyboard.KeyCodes;
 
@@ -1247,7 +1235,7 @@ class PuzzleScene extends Phaser.Scene {
       const row = 1, col = targetStartCol + i;
       const cx = this.cellCenterX(col), cy = this.cellCenterY(row);
       const c = this.add.container(cx, cy).setDepth(5);
-      const img = this.add.rectangle(0, 0, this.cell - 14, this.cell - 14, 0xffcf3f).setStrokeStyle(3, 0xa9781a);
+      const img = this.add.image(0, 0, "safe");
       const label = this.add.text(0, 0, String(num), {
         fontFamily: "monospace", fontSize: "24px", color: "#1a0a24", fontStyle: "bold",
       }).setOrigin(0.5).setResolution(2);
@@ -1258,10 +1246,9 @@ class PuzzleScene extends Phaser.Scene {
 
     // player
     this.playerCell = { row: 1, col: 1 };
-    this.playerObj = this.add.circle(
-      this.cellCenterX(this.playerCell.col), this.cellCenterY(this.playerCell.row),
-      this.cell * 0.28, 0xff3ea5
-    ).setStrokeStyle(2, 0x2a0f3a).setDepth(6);
+    this.playerObj = this.add.image(
+      this.cellCenterX(this.playerCell.col), this.cellCenterY(this.playerCell.row), "plow"
+    ).setDepth(6);
     this.worldLayer.add(this.playerObj);
 
     setupScrollingCamera(this, this.playerObj, CONFIG.WIDTH, CONFIG.HEIGHT, this.worldLayer, this.hudLayer);
