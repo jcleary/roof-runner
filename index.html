@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 21</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 22</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -441,7 +441,13 @@ class GameScene extends Phaser.Scene {
     // --- player ---
     this.player = this.physics.add.sprite(60, 300, "run1").setDepth(10);
     this.player.setDisplaySize(45 * 1.17, 54 * 1.17); // AI sprite reads a little clearer sized up ~17%
-    this.player.body.setSize(16, 40, true);
+    // Auto-centering the body doesn't work here: the sprite's feet sit near
+    // the bottom of its canvas (not vertically centered -- see normalize.py's
+    // BOTTOM_MARGIN/CANVAS_H = 15/360), so an explicit offset is needed to
+    // keep the feet flush with the platform surface instead of sinking in.
+    const bodyW = 16, bodyH = 40, footMarginFrac = 15 / 360;
+    this.player.body.setSize(bodyW, bodyH);
+    this.player.body.setOffset((45 - bodyW) / 2, 54 * (1 - footMarginFrac) - bodyH);
     this.player.setMaxVelocity(CONFIG.MOVE_SPEED, 900);
     this.worldLayer.add(this.player);
 
