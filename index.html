@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 16</footer>
+  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 17</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -309,11 +309,11 @@ const COIN_STAR = [
   "...gg...",
 ];
 
-// Bat -- 13 x 7. Palette: k body, w eye. Two flap frames.
+// Bat -- 13 x 7. Palette: k body, w eye, m wing-membrane highlight. Two flap frames.
 const BAT_A = [
   ".k.......k...",
-  "kkk.....kkk..",
-  ".kkkkkkkkkk..",
+  "kkkm.....mkkk",
+  ".kkmkkkkkmkk.",
   "..kkwkkwkk...",
   "...kkkkkk....",
   "....k..k.....",
@@ -321,26 +321,27 @@ const BAT_A = [
 ];
 const BAT_B = [
   ".............",
-  "...k.....k...",
-  ".kkkkkkkkkk..",
+  "...k.m.m.k...",
+  ".kkmkkkkmkk..",
   "kkkkwkkwkkkk.",
   "..kkkkkkkk...",
   "...k.k.k.k...",
   ".............",
 ];
 
-// Rooftop ledge tile -- 16 x 12. Palette: g neon top edge, d facade, w lit window.
-// Windows sit clear of the left/right edges so tiles stretch seamlessly.
+// Rooftop ledge tile -- 16 x 12. Palette: g neon top edge, d facade, w gold
+// window, a amber window, v recessed vent pipe. Windows/vent sit clear of
+// the left/right edges so tiles stretch seamlessly.
 const LEDGE = [
   "gggggggggggggggg",
   "gggggggggggggggg",
   "dddddddddddddddd",
-  "ddwwddddddddwwdd",
-  "ddwwddddddddwwdd",
-  "dddddddddddddddd",
-  "dddddddddddddddd",
-  "ddwwddddddddwwdd",
-  "ddwwddddddddwwdd",
+  "ddwwddddddddaadd",
+  "ddwwddddddddaadd",
+  "ddddddvvdddddddd",
+  "ddddddvvdddddddd",
+  "ddwwddddddddaadd",
+  "ddwwddddddddaadd",
   "dddddddddddddddd",
   "dddddddddddddddd",
   "dddddddddddddddd",
@@ -368,8 +369,8 @@ const DOOR = [
 
 const PALETTES = {
   runner: { k:"#140a1f", a:"#1c2a44", g:"#8ffcff", s:"#ffcf9e", j:"#ff8a3e", d:"#c2570f", w:"#ffe3ad", c:"#48f2c2", p:"#241a3d", b:"#140a1f", n:"#f4f4ff" },
-  bat:    { k:"#241033", w:"#ff4d5e" },
-  ledge:  { g:"#48f2c2", d:"#241a3d", w:"#ffd27a" },
+  bat:    { k:"#241033", w:"#ff4d5e", m:"#5a3a7a" },
+  ledge:  { g:"#48f2c2", d:"#241a3d", w:"#ffd27a", a:"#ff8a3e", v:"#162036" },
   door:   { k:"#1a0a24", f:"#48f2c2", d:"#1c0f2e", g:"#ff3ea5" },
 };
 
