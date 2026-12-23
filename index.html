@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 17</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 18</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -206,65 +206,8 @@ const CONFIG = {
    mapped through a hex palette. '.' (or any unmapped char) = transparent.
    ========================================================================== */
 
-// Runner -- 11 x 15. Palette: k outline, h hair, s skin, j jacket, p pants, b boots.
-// Walk cycle frame A (arms out, legs together)
-// Goggled rooftop runner: cap, cyan goggles, amber jacket w/ trailing scarf.
-const RUNNER_A = [
-  "...aaaa.....",
-  "..aaaaaa....",
-  "..kggggk....",
-  "..ksssssk...",
-  "...kssk.....",
-  "..cjjjjjjc..",
-  ".cjjjjjjjjc.",
-  "cjjjddjjjjc.",
-  ".jjjwwjjjj..",
-  "..jjjjjjjj..",
-  "...pppppp...",
-  "...pp..pp...",
-  "...pp..pp...",
-  "..pp....pp..",
-  "..bbk..kbb..",
-  "..bnn..nnb..",
-].map((r) => r.slice(0, 12).padEnd(12, "."));
-// Walk cycle frame B (legs passing through centre, shading mirrored)
-const RUNNER_B = [
-  "...aaaa.....",
-  "..aaaaaa....",
-  "..kggggk....",
-  "..ksssssk...",
-  "...kssk.....",
-  "..cjjjjjjc..",
-  ".cjjjjjjjjc.",
-  "cjjjjddjjjc.",
-  ".jjjjwwjjj..",
-  "..jjjjjjjj..",
-  "...pppppp...",
-  "..pp....pp..",
-  "...pppppp...",
-  "....pppp....",
-  "..bbk..kbb..",
-  "..bnn..nnb..",
-].map((r) => r.slice(0, 12).padEnd(12, "."));
-// Jump pose (arms reaching up, knees tucked, scarf streaming)
-const RUNNER_JUMP = [
-  "k........k..",
-  ".k......k...",
-  "..aaaa......",
-  ".aaaaaa.....",
-  ".kggggk.....",
-  ".kssssk.....",
-  "..kssk......",
-  "..cjjjjjjc..",
-  ".cjjjjjjjjc.",
-  "cjjjddjjjjc.",
-  ".jjjwwjjjj..",
-  "..jjjjjjjj..",
-  "...pppppp...",
-  "...pp..pp...",
-  "..bb....bb..",
-  "..nn....nn..",
-].map((r) => r.slice(0, 12).padEnd(12, "."));
+// Runner is now AI-generated pixel art, loaded as images (see preload()):
+// assets/sprites/player/run1-4.png (walk cycle) and jump.png.
 
 // Four coin shapes -- 8 x 8 each. Palette: c rim, h body, g highlight.
 // Shape (not just colour) tells the types apart for colourblind players too.
@@ -368,7 +311,6 @@ const DOOR = [
 ];
 
 const PALETTES = {
-  runner: { k:"#140a1f", a:"#1c2a44", g:"#8ffcff", s:"#ffcf9e", j:"#ff8a3e", d:"#c2570f", w:"#ffe3ad", c:"#48f2c2", p:"#241a3d", b:"#140a1f", n:"#f4f4ff" },
   bat:    { k:"#241033", w:"#ff4d5e", m:"#5a3a7a" },
   ledge:  { g:"#48f2c2", d:"#241a3d", w:"#ffd27a", a:"#ff8a3e", v:"#162036" },
   door:   { k:"#1a0a24", f:"#48f2c2", d:"#1c0f2e", g:"#ff3ea5" },
@@ -524,21 +466,26 @@ function drawBackground(scene) {
 class GameScene extends Phaser.Scene {
   constructor() { super("game"); }
 
+  preload() {
+    this.load.image("run1", "assets/sprites/player/run1.png");
+    this.load.image("run2", "assets/sprites/player/run2.png");
+    this.load.image("run3", "assets/sprites/player/run3.png");
+    this.load.image("run4", "assets/sprites/player/run4.png");
+    this.load.image("jump", "assets/sprites/player/jump.png");
+  }
+
   create() {
     const KC = Phaser.Input.Keyboard.KeyCodes;
 
     // --- build every texture in code ---
     drawBackground(this);
-    drawSprite(this, "runner_a",    RUNNER_A,    PALETTES.runner);
-    drawSprite(this, "runner_b",    RUNNER_B,    PALETTES.runner);
-    drawSprite(this, "runner_jump", RUNNER_JUMP, PALETTES.runner);
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
     drawSprite(this, "bat_b",       BAT_B,       PALETTES.bat);
     drawSprite(this, "ledge",       LEDGE,       PALETTES.ledge);
     drawSprite(this, "door",        DOOR,        PALETTES.door);
     COIN_TYPES.forEach((t) => drawSprite(this, t.key, t.grid, t.palette));
 
-    this.anims.create({ key: "run",  frames: [{ key: "runner_a" }, { key: "runner_b" }], frameRate: 9, repeat: -1 });
+    this.anims.create({ key: "run",  frames: [{ key: "run1" }, { key: "run2" }, { key: "run3" }, { key: "run4" }], frameRate: 10, repeat: -1 });
     this.anims.create({ key: "flap", frames: [{ key: "bat_a" }, { key: "bat_b" }],       frameRate: 7, repeat: -1 });
 
     // --- layers: `worldLayer` holds every scrolling/zoomed gameplay object,
@@ -554,7 +501,7 @@ class GameScene extends Phaser.Scene {
     this.bats  = this.physics.add.group({ allowGravity: false, immovable: true });
 
     // --- player ---
-    this.player = this.physics.add.sprite(60, 300, "runner_a").setDepth(10);
+    this.player = this.physics.add.sprite(60, 300, "run1").setDepth(10);
     this.player.body.setSize(16, 40, true);
     this.player.setMaxVelocity(CONFIG.MOVE_SPEED, 900);
     this.worldLayer.add(this.player);
@@ -799,7 +746,7 @@ class GameScene extends Phaser.Scene {
     this.player.setVelocity(0, 0);
     this.player.setFlipX(false);
     this.player.anims.stop();
-    this.player.setTexture("runner_a");
+    this.player.setTexture("run1");
 
     this.timeLeft = Math.max(CONFIG.MIN_TIME, CONFIG.START_TIME - (this.level - 1) * CONFIG.TIME_STEP);
     this.invulnUntil = 0;
@@ -1216,14 +1163,14 @@ class GameScene extends Phaser.Scene {
     // animation state
     if (!this.player.body.blocked.down) {
       this.player.anims.stop();
-      this.player.setTexture("runner_jump");
+      this.player.setTexture("jump");
     } else if (this.player.body.velocity.x !== 0) {
       if (this.player.anims.currentAnim?.key !== "run" || !this.player.anims.isPlaying) {
         this.player.anims.play("run", true);
       }
     } else {
       this.player.anims.stop();
-      this.player.setTexture("runner_a");
+      this.player.setTexture("run1");
     }
 
     // keep the player inside the scrollable world (the camera follows them
