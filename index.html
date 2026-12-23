@@ -117,7 +117,7 @@
     }
     .tc-btn:active { background: #33224f; border-bottom-width: 2px; transform: translateY(2px); }
     .tc-btn.tc-jump { color: var(--pink); width: 72px; height: 72px; box-shadow: 0 0 16px rgba(255,62,165,0.25); }
-    .tc-btn.tc-start { color: #6dff6d; font-size: 11px; width: 54px; height: 54px; letter-spacing: 1px; box-shadow: 0 0 14px rgba(109,255,109,0.2); }
+    .tc-btn.tc-crouch { color: #6dff6d; box-shadow: 0 0 14px rgba(109,255,109,0.2); }
   }
 </style>
 </head>
@@ -129,12 +129,13 @@
   <div class="legend">
     <span><b>Move</b> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd></span>
     <span><b>Jump</b> <kbd>Space</kbd> <kbd>&uarr;</kbd> or <kbd>W</kbd></span>
-    <span><b>Start / Restart</b> <kbd>Space</kbd></span>
+    <span><b>Start / Restart</b> any key</span>
+    <span><b>Crouch</b> <kbd>&darr;</kbd> or <kbd>S</kbd></span>
     <span><b>Backpack</b> each colour has a secret exact target &mdash; over-collect and you lose it all + a life</span>
   </div>
   <div class="touch-controls" id="touchControls">
     <div class="tc-group">
-      <!-- Glyphs: Google Material Icons (arrow_back/forward/upward, play_arrow),
+      <!-- Glyphs: Google Material Icons (arrow_back/forward/upward, expand_more),
            Apache-2.0. Source copies in assets/icons/, see assets/icons/ATTRIBUTION.md.
            Inlined (not <img>) so CSS `color` tints each per button. -->
       <button type="button" class="tc-btn" id="btnLeft" aria-label="Move left">
@@ -144,14 +145,14 @@
         <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
       </button>
     </div>
-    <button type="button" class="tc-btn tc-start" id="btnStart" aria-label="Start or restart">
-      <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:22px;height:22px;"><path d="M8 5v14l11-7z"/></svg>
+    <button type="button" class="tc-btn tc-crouch" id="btnCrouch" aria-label="Crouch">
+      <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:26px;height:26px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
     </button>
     <button type="button" class="tc-btn tc-jump" id="btnJump" aria-label="Jump">
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 24</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 25</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -163,8 +164,7 @@
    TWEAK ME: gameplay constants
    ========================================================================== */
 // Same breakpoint the CSS uses to show the on-screen touch controls -- used
-// here to swap "SPACE" prompts for a start-button icon and drop the
-// keyboard-control hint, since neither applies on a touch device.
+// here to drop the keyboard-control hint, since it doesn't apply on a touch device.
 const IS_TOUCH = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 const CONFIG = {
@@ -365,6 +365,7 @@ class GameScene extends Phaser.Scene {
     this.load.image("run3", "assets/sprites/player/run3.png");
     this.load.image("run4", "assets/sprites/player/run4.png");
     this.load.image("jump", "assets/sprites/player/jump.png");
+    this.load.image("crouch", "assets/sprites/player/crouch.png");
     this.load.image("bg", "assets/backgrounds/city_bg.png");
     this.load.image("cap", "assets/buildings/cap.png");
     this.load.image("pane_gold", "assets/buildings/pane_gold.png");
@@ -411,9 +412,13 @@ class GameScene extends Phaser.Scene {
     // the bottom of its canvas (not vertically centered -- see normalize.py's
     // BOTTOM_MARGIN/CANVAS_H = 15/360), so an explicit offset is needed to
     // keep the feet flush with the platform surface instead of sinking in.
-    const bodyW = 16, bodyH = 40, footMarginFrac = 15 / 360;
-    this.player.body.setSize(bodyW, bodyH);
-    this.player.body.setOffset((45 - bodyW) / 2, 54 * (1 - footMarginFrac) - bodyH);
+    this.bodyW = 16;
+    this.bodyH = 40;
+    this.crouchBodyH = 22; // shorter hitbox while crouching, feet stay anchored -- lets bats flying at head height pass over
+    this.footMarginFrac = 15 / 360;
+    this.player.body.setSize(this.bodyW, this.bodyH);
+    this.player.body.setOffset((45 - this.bodyW) / 2, 54 * (1 - this.footMarginFrac) - this.bodyH);
+    this.wasCrouching = false;
     this.player.setMaxVelocity(CONFIG.MOVE_SPEED, 900);
     this.worldLayer.add(this.player);
 
@@ -446,13 +451,18 @@ class GameScene extends Phaser.Scene {
 
     // --- input (captured so the page never scrolls) ---
     this.k = this.input.keyboard.addKeys({
-      left: KC.LEFT, right: KC.RIGHT, up: KC.UP,
-      a: KC.A, d: KC.D, w: KC.W,
-      space: KC.SPACE, enter: KC.ENTER,
+      left: KC.LEFT, right: KC.RIGHT, up: KC.UP, down: KC.DOWN,
+      a: KC.A, d: KC.D, w: KC.W, s: KC.S,
+      space: KC.SPACE,
     });
     this.input.keyboard.addCapture([
       KC.LEFT, KC.RIGHT, KC.UP, KC.DOWN, KC.SPACE, KC.W, KC.A, KC.S, KC.D,
     ]);
+
+    // No dedicated start button/key -- any key (or, on touch, any button)
+    // starts/restarts the game, same as most arcade games.
+    this.startKeyPressed = false;
+    this.input.keyboard.on("keydown", () => { this.startKeyPressed = true; });
 
     // --- debug shortcut: type "level2" anywhere in this scene to jump
     // straight to the level 2 puzzle, for testing without clearing level 1 ---
@@ -468,7 +478,8 @@ class GameScene extends Phaser.Scene {
     // --- on-screen touch controls (mobile) ---
     this.touchLeft = false;
     this.touchRight = false;
-    this.touchAction = false;   // queued once, consumed by jump/start same as a key's JustDown
+    this.touchCrouch = false;
+    this.touchAction = false;   // queued once, consumed by jump same as a key's JustDown
 
     const bindHold = (id, onDown, onUp) => {
       const el = document.getElementById(id);
@@ -478,12 +489,16 @@ class GameScene extends Phaser.Scene {
       el.addEventListener("pointercancel", onUp);
       el.addEventListener("pointerleave",  onUp);
     };
-    bindHold("btnLeft",  () => this.touchLeft = true,  () => this.touchLeft = false);
-    bindHold("btnRight", () => this.touchRight = true, () => this.touchRight = false);
+    bindHold("btnLeft",   () => this.touchLeft = true,   () => this.touchLeft = false);
+    bindHold("btnRight",  () => this.touchRight = true,  () => this.touchRight = false);
+    bindHold("btnCrouch", () => this.touchCrouch = true, () => this.touchCrouch = false);
 
     const queueAction = (e) => { e.preventDefault(); this.touchAction = true; };
     document.getElementById("btnJump")?.addEventListener("pointerdown", queueAction);
-    document.getElementById("btnStart")?.addEventListener("pointerdown", queueAction);
+    // any touch button also starts/restarts the game, same as any keyboard key
+    ["btnLeft", "btnRight", "btnCrouch", "btnJump"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("pointerdown", () => { this.startKeyPressed = true; });
+    });
 
     // --- HUD (added to hudLayer -- the dedicated UI camera renders that
     // layer unzoomed, so it stays crisp regardless of how far the gameplay
@@ -579,7 +594,7 @@ class GameScene extends Phaser.Scene {
 
     this.buildBuildingVisuals();
     this.buildLayout();
-    this.showOverlay("ROOFTOP RUNNER", IS_TOUCH ? "Press \u25B6 to start" : "Press SPACE to start");
+    this.showOverlay("ROOFTOP RUNNER", "Press any key to start");
     this.updateHud();
   }
 
@@ -894,14 +909,14 @@ class GameScene extends Phaser.Scene {
     this.score += bonus;
     this.player.setVelocity(0, 0);
     this.updateHud();
-    this.showOverlay("LEVEL 1 COMPLETE", `+${bonus} time bonus    ${IS_TOUCH ? "\u25B6" : "SPACE"} to continue`);
+    this.showOverlay("LEVEL 1 COMPLETE", `+${bonus} time bonus    any key to continue`);
   }
 
   gameOver() {
     this.gameState = "gameover";
     this.player.setVelocity(0, 0);
     this.updateHud();
-    this.showOverlay("GAME OVER", `Score ${this.score}    Press ${IS_TOUCH ? "\u25B6" : "SPACE"} to restart`);
+    this.showOverlay("GAME OVER", `Score ${this.score}    Press any key to restart`);
   }
 
   /* ---- damage ---------------------------------------------------------- */
@@ -1048,10 +1063,11 @@ class GameScene extends Phaser.Scene {
     // JustDown() consumes the key's "just pressed" flag on first read, so each
     // key must be polled exactly once per frame -- cache results and reuse them
     // below instead of calling JustDown() again for the same key.
-    const spaceJD = J(this.k.space), enterJD = J(this.k.enter), upJD = J(this.k.up), wJD = J(this.k.w);
+    const spaceJD = J(this.k.space), upJD = J(this.k.up), wJD = J(this.k.w);
     const touchActionJD = this.touchAction;
     this.touchAction = false;
-    const startPressed = spaceJD || enterJD || upJD || wJD || touchActionJD;
+    const startPressed = this.startKeyPressed || touchActionJD;
+    this.startKeyPressed = false;
 
     // bats always drift + wrap so the title screen has life
     this.physics.world.wrap(this.bats, 40);
@@ -1106,23 +1122,39 @@ class GameScene extends Phaser.Scene {
     const grounded = this.player.body.blocked.down;
     if (grounded) this.lastGroundedAt = time;
     const canJump = grounded || (time - this.lastGroundedAt < CONFIG.COYOTE_MS);
-    if (jumpPressed && canJump) {
+    const crouchHeld = this.k.down.isDown || this.k.s.isDown || this.touchCrouch;
+    // only while grounded -- ducking mid-air doesn't make sense, and jump
+    // already has its own (taller) hitbox below
+    const isCrouching = grounded && crouchHeld;
+    if (jumpPressed && canJump && !isCrouching) {
       this.player.setVelocityY(-CONFIG.JUMP_VELOCITY);
       this.lastGroundedAt = 0;
     }
 
     // animation state
-    if (!this.player.body.blocked.down) {
+    if (isCrouching) {
       this.player.anims.stop();
-      this.player.setTexture("jump");
-    } else if (this.player.body.velocity.x !== 0) {
-      if (this.player.anims.currentAnim?.key !== "run" || !this.player.anims.isPlaying) {
-        this.player.anims.play("run", true);
-      }
+      this.player.setTexture("crouch");
+      this.player.body.setSize(this.bodyW, this.crouchBodyH);
+      this.player.body.setOffset((45 - this.bodyW) / 2, 54 * (1 - this.footMarginFrac) - this.crouchBodyH);
     } else {
-      this.player.anims.stop();
-      this.player.setTexture("run1");
+      if (this.wasCrouching) {
+        this.player.body.setSize(this.bodyW, this.bodyH);
+        this.player.body.setOffset((45 - this.bodyW) / 2, 54 * (1 - this.footMarginFrac) - this.bodyH);
+      }
+      if (!this.player.body.blocked.down) {
+        this.player.anims.stop();
+        this.player.setTexture("jump");
+      } else if (this.player.body.velocity.x !== 0) {
+        if (this.player.anims.currentAnim?.key !== "run" || !this.player.anims.isPlaying) {
+          this.player.anims.play("run", true);
+        }
+      } else {
+        this.player.anims.stop();
+        this.player.setTexture("run1");
+      }
     }
+    this.wasCrouching = isCrouching;
 
     // keep the player inside the scrollable world (the camera follows them
     // through it on a narrow/portrait viewport, so there's no edge to wrap)
