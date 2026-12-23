@@ -99,7 +99,7 @@
       gap: 10px;
       flex: 0 0 auto;
     }
-    .tc-group { display: flex; gap: 10px; }
+    .tc-group { display: flex; gap: 34px; }
     .tc-btn {
       -webkit-tap-highlight-color: transparent;
       touch-action: none;
@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 15</footer>
+  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 16</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -208,59 +208,63 @@ const CONFIG = {
 
 // Runner -- 11 x 15. Palette: k outline, h hair, s skin, j jacket, p pants, b boots.
 // Walk cycle frame A (arms out, legs together)
+// Goggled rooftop runner: cap, cyan goggles, amber jacket w/ trailing scarf.
 const RUNNER_A = [
-  "...kkkk....",
-  "..khhhhk...",
-  "..hssshk...",
-  "..kssshk...",
-  "...kssk....",
-  "..jjjjjj...",
-  ".jjjjjjjj..",
-  "sjjjjjjjjs.",
-  ".jjjjjjjj..",
-  "..pppppp...",
-  "..pp..pp...",
-  "..pp..pp...",
-  "..pp..pp...",
-  ".bbk..kbb..",
-  ".bbb..bbb..",
-];
-// Walk cycle frame B (arms tucked, legs striding)
+  "...aaaa.....",
+  "..aaaaaa....",
+  "..kggggk....",
+  "..ksssssk...",
+  "...kssk.....",
+  "..cjjjjjjc..",
+  ".cjjjjjjjjc.",
+  "cjjjddjjjjc.",
+  ".jjjwwjjjj..",
+  "..jjjjjjjj..",
+  "...pppppp...",
+  "...pp..pp...",
+  "...pp..pp...",
+  "..pp....pp..",
+  "..bbk..kbb..",
+  "..bnn..nnb..",
+].map((r) => r.slice(0, 12).padEnd(12, "."));
+// Walk cycle frame B (legs passing through centre, shading mirrored)
 const RUNNER_B = [
-  "...kkkk....",
-  "..khhhhk...",
-  "..hssshk...",
-  "..kssshk...",
-  "...kssk....",
-  "..jjjjjj...",
-  ".jjjjjjjj..",
-  ".jjjjjjjj..",
-  ".sjjjjjjs..",
-  "...ppppp...",
-  "..pp.ppp...",
-  ".pp...pp...",
-  "bbk....kbb.",
-  "bbb....bbb.",
-  "...........",
-];
-// Jump pose (arms raised, legs tucked)
+  "...aaaa.....",
+  "..aaaaaa....",
+  "..kggggk....",
+  "..ksssssk...",
+  "...kssk.....",
+  "..cjjjjjjc..",
+  ".cjjjjjjjjc.",
+  "cjjjjddjjjc.",
+  ".jjjjwwjjj..",
+  "..jjjjjjjj..",
+  "...pppppp...",
+  "..pp....pp..",
+  "...pppppp...",
+  "....pppp....",
+  "..bbk..kbb..",
+  "..bnn..nnb..",
+].map((r) => r.slice(0, 12).padEnd(12, "."));
+// Jump pose (arms reaching up, knees tucked, scarf streaming)
 const RUNNER_JUMP = [
-  "s........s.",
-  "sk......ks.",
-  ".khhhhk....",
-  ".hssshk....",
-  ".kssshk....",
-  "..kssk.....",
-  ".jjjjjj....",
-  "jjjjjjjj...",
-  "jjjjjjjj...",
-  ".pppppp....",
-  ".pp..pp....",
-  ".bp..pb....",
-  ".bb..bb....",
-  ".bb..bb....",
-  "...........",
-];
+  "k........k..",
+  ".k......k...",
+  "..aaaa......",
+  ".aaaaaa.....",
+  ".kggggk.....",
+  ".kssssk.....",
+  "..kssk......",
+  "..cjjjjjjc..",
+  ".cjjjjjjjjc.",
+  "cjjjddjjjjc.",
+  ".jjjwwjjjj..",
+  "..jjjjjjjj..",
+  "...pppppp...",
+  "...pp..pp...",
+  "..bb....bb..",
+  "..nn....nn..",
+].map((r) => r.slice(0, 12).padEnd(12, "."));
 
 // Four coin shapes -- 8 x 8 each. Palette: c rim, h body, g highlight.
 // Shape (not just colour) tells the types apart for colourblind players too.
@@ -363,7 +367,7 @@ const DOOR = [
 ];
 
 const PALETTES = {
-  runner: { k:"#1a0a24", h:"#6a2fb5", s:"#ffd9b0", j:"#ff3ea5", p:"#28e0d0", b:"#3a2a5a" },
+  runner: { k:"#140a1f", a:"#1c2a44", g:"#8ffcff", s:"#ffcf9e", j:"#ff8a3e", d:"#c2570f", w:"#ffe3ad", c:"#48f2c2", p:"#241a3d", b:"#140a1f", n:"#f4f4ff" },
   bat:    { k:"#241033", w:"#ff4d5e" },
   ledge:  { g:"#48f2c2", d:"#241a3d", w:"#ffd27a" },
   door:   { k:"#1a0a24", f:"#48f2c2", d:"#1c0f2e", g:"#ff3ea5" },
