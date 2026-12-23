@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 20</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 21</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -189,7 +189,8 @@ const CONFIG = {
      being generated. For reference when hand-editing that layout:
      jump apex height = JUMP_VELOCITY^2 / (2*GRAVITY) = 145.8px
      flat-jump horizontal range = MOVE_SPEED * 2*JUMP_VELOCITY/GRAVITY = 232px */
-  TILE_H: 36,             // rooftop thickness (matches ledge texture: 12 rows * PX)
+  TILE_H: 36,             // rooftop collision thickness (invisible -- visuals are separate, see buildBuildingVisuals())
+  CAP_H: 16,              // height of the cap.png rooftop-lip image
 
   BASE_BATS: 2,           // bats on level 1
   MAX_BATS: 6,
@@ -277,23 +278,12 @@ const BAT_B = [
   ".............",
 ];
 
-// Rooftop ledge tile -- 16 x 12. Palette: g neon top edge, d facade, w gold
-// window, a amber window, v recessed vent pipe. Windows/vent sit clear of
-// the left/right edges so tiles stretch seamlessly.
-const LEDGE = [
-  "gggggggggggggggg",
-  "gggggggggggggggg",
-  "dddddddddddddddd",
-  "ddwwddddddddaadd",
-  "ddwwddddddddaadd",
-  "ddddddvvdddddddd",
-  "ddddddvvdddddddd",
-  "ddwwddddddddaadd",
-  "ddwwddddddddaadd",
-  "dddddddddddddddd",
-  "dddddddddddddddd",
-  "dddddddddddddddd",
-];
+// Rooftop platforms are now full AI-generated buildings, loaded as images
+// (see preload() and buildBuildingVisuals()): assets/buildings/cap.png tiles
+// across each platform's rooftop lip, and assets/buildings/pane_*.png are
+// scattered at random down a composited body texture per platform, so each
+// building extends to the bottom of the screen instead of just showing its
+// rooftop edge.
 
 // Exit door (a neon portal) -- 10 x 15. Palette: k outline, f frame, d dark
 // doorway, g glowing core. Revealed once every coin target is met.
@@ -317,7 +307,6 @@ const DOOR = [
 
 const PALETTES = {
   bat:    { k:"#241033", w:"#ff4d5e", m:"#5a3a7a" },
-  ledge:  { g:"#48f2c2", d:"#241a3d", w:"#ffd27a", a:"#ff8a3e", v:"#162036" },
   door:   { k:"#1a0a24", f:"#48f2c2", d:"#1c0f2e", g:"#ff3ea5" },
 };
 
@@ -414,6 +403,10 @@ class GameScene extends Phaser.Scene {
     this.load.image("run4", "assets/sprites/player/run4.png");
     this.load.image("jump", "assets/sprites/player/jump.png");
     this.load.image("bg", "assets/backgrounds/city_bg.png");
+    this.load.image("cap", "assets/buildings/cap.png");
+    this.load.image("pane_gold", "assets/buildings/pane_gold.png");
+    this.load.image("pane_orange", "assets/buildings/pane_orange.png");
+    this.load.image("pane_dark", "assets/buildings/pane_dark.png");
   }
 
   create() {
@@ -422,7 +415,6 @@ class GameScene extends Phaser.Scene {
     // --- build every texture in code ---
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
     drawSprite(this, "bat_b",       BAT_B,       PALETTES.bat);
-    drawSprite(this, "ledge",       LEDGE,       PALETTES.ledge);
     drawSprite(this, "door",        DOOR,        PALETTES.door);
     COIN_TYPES.forEach((t) => drawSprite(this, t.key, t.grid, t.palette));
 
@@ -613,6 +605,7 @@ class GameScene extends Phaser.Scene {
     this.invulnUntil = 0;
     this.lastGroundedAt = 0;
 
+    this.buildBuildingVisuals();
     this.buildLayout();
     this.showOverlay("ROOFTOP RUNNER", IS_TOUCH ? "Press \u25B6 to start" : "Press SPACE to start");
     this.updateHud();
@@ -700,14 +693,53 @@ class GameScene extends Phaser.Scene {
   }
 
   makePlatform(px, topY, w) {
+    // Invisible -- collision only. The rooftop/building look is drawn once,
+    // separately, by buildBuildingVisuals() (LEVEL_LAYOUT is fixed, so those
+    // visuals never need to move or be rebuilt on restart).
     const th = CONFIG.TILE_H;
-    const p = this.add.tileSprite(px, topY, w, th, "ledge").setOrigin(0, 0).setDepth(5);
+    const p = this.add.zone(px, topY, w, th).setOrigin(0, 0);
     this.physics.add.existing(p, true);
     p.body.setSize(w, th);
     p.body.updateFromGameObject();
     this.platforms.add(p);
     this.worldLayer.add(p);
     return p;
+  }
+
+  /* Build each platform's visual as a full building: a tiled rooftop-cap
+     strip (cap.png) over a body extending down to the bottom of the screen,
+     composited once per platform from randomly-scattered window panes so
+     neighbouring buildings don't look identical. Purely decorative -- the
+     actual collision rectangle (see makePlatform) is unaffected. */
+  buildBuildingVisuals() {
+    const capH = CONFIG.CAP_H;
+    const paneKeys = ["pane_gold", "pane_orange", "pane_dark"];
+    const paneSrcs = paneKeys.map((k) => this.textures.get(k).getSourceImage());
+    const paneW = paneSrcs[0].width, paneH = paneSrcs[0].height;
+    const colStep = paneW + 7, rowStep = paneH + 8;
+
+    LEVEL_LAYOUT.forEach((plat, i) => {
+      this.worldLayer.add(
+        this.add.tileSprite(plat.x, plat.y, plat.w, capH, "cap").setOrigin(0, 0).setDepth(5)
+      );
+
+      const bodyH = CONFIG.HEIGHT - (plat.y + capH);
+      if (bodyH <= 0) return;
+      const key = `building_${i}`;
+      const tex = this.textures.createCanvas(key, plat.w, bodyH);
+      const ctx = tex.getContext();
+      ctx.fillStyle = "#241a3d";
+      ctx.fillRect(0, 0, plat.w, bodyH);
+      for (let y = 6; y + paneH <= bodyH; y += rowStep) {
+        for (let x = 6; x + paneW <= plat.w; x += colStep) {
+          const roll = Math.random();
+          const src = roll < 0.28 ? paneSrcs[0] : roll < 0.56 ? paneSrcs[1] : paneSrcs[2];
+          ctx.drawImage(src, x, y);
+        }
+      }
+      tex.refresh();
+      this.worldLayer.add(this.add.image(plat.x, plat.y + capH, key).setOrigin(0, 0).setDepth(4));
+    });
   }
 
   /* One-way platform check: only collide when the player is falling (or at
