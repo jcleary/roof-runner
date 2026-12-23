@@ -80,7 +80,7 @@
       gap: 6px;
     }
     h1 { font-size: 18px; letter-spacing: 1px; }
-    .goal { display: none; }
+    .goal { font-size: 11px; margin: 0 0 2px; }
     .legend { display: none; }
     footer { display: none; }
     #game {
@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 19</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 20</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -162,6 +162,11 @@
    ---------------------------------------------------------------------------
    TWEAK ME: gameplay constants
    ========================================================================== */
+// Same breakpoint the CSS uses to show the on-screen touch controls -- used
+// here to swap "SPACE" prompts for a start-button icon and drop the
+// keyboard-control hint, since neither applies on a touch device.
+const IS_TOUCH = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+
 const CONFIG = {
   WIDTH: 800, HEIGHT: 500,
 
@@ -396,70 +401,6 @@ function drawSprite(scene, key, grid, palette) {
   tex.refresh();
 }
 
-/* Paint the night-city background once (gradient sky, stars, moon, skyline). */
-function drawBackground(scene) {
-  const W = CONFIG.WIDTH, H = CONFIG.HEIGHT;
-  const tex = scene.textures.createCanvas("bg", W, H);
-  const ctx = tex.getContext();
-
-  // vertical gradient sky -- synthwave purple into hot-pink horizon
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0.00, "#140b2e");
-  sky.addColorStop(0.45, "#3a1152");
-  sky.addColorStop(0.70, "#7a1e5d");
-  sky.addColorStop(0.86, "#c62368");
-  sky.addColorStop(1.00, "#2a0f3a");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  // scattered stars in the upper sky
-  for (let i = 0; i < 90; i++) {
-    const x = (Math.random() * W) | 0;
-    const y = (Math.random() * H * 0.6) | 0;
-    ctx.globalAlpha = 0.35 + Math.random() * 0.6;
-    ctx.fillStyle = Math.random() < 0.3 ? "#8ff9ff" : "#ffffff";
-    const s = Math.random() < 0.85 ? 1 : 2;
-    ctx.fillRect(x, y, s, s);
-  }
-  ctx.globalAlpha = 1;
-
-  // glowing moon
-  const glow = ctx.createRadialGradient(620, 96, 6, 620, 96, 82);
-  glow.addColorStop(0, "rgba(255,220,240,0.55)");
-  glow.addColorStop(1, "rgba(255,220,240,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(620 - 82, 96 - 82, 164, 164);
-  ctx.fillStyle = "#ffe9f4";
-  ctx.beginPath(); ctx.arc(620, 96, 32, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#f0ccdf";
-  ctx.beginPath(); ctx.arc(610, 87, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(633, 104, 4, 0, Math.PI * 2); ctx.fill();
-
-  // two silhouette skyline layers with lit windows
-  function skyline(baseY, color, maxH, winColor) {
-    let x = -20;
-    while (x < W + 20) {
-      const bw = 28 + Math.random() * 62;
-      const bh = 26 + Math.random() * maxH;
-      ctx.fillStyle = color;
-      ctx.fillRect(x, baseY - bh, bw, bh + 60);
-      for (let wy = baseY - bh + 6; wy < baseY; wy += 10) {
-        for (let wx = x + 5; wx < x + bw - 4; wx += 9) {
-          if (Math.random() < 0.33) {
-            ctx.fillStyle = winColor;
-            ctx.fillRect(wx, wy, 3, 4);
-          }
-        }
-      }
-      x += bw + 6;
-    }
-  }
-  skyline(432, "#1c0f34", 135, "#ffd27a");
-  skyline(474, "#120a24", 95, "#8ff9ff");
-
-  tex.refresh();
-}
-
 /* ============================================================================
    SCENE
    ========================================================================== */
@@ -472,13 +413,13 @@ class GameScene extends Phaser.Scene {
     this.load.image("run3", "assets/sprites/player/run3.png");
     this.load.image("run4", "assets/sprites/player/run4.png");
     this.load.image("jump", "assets/sprites/player/jump.png");
+    this.load.image("bg", "assets/backgrounds/city_bg.png");
   }
 
   create() {
     const KC = Phaser.Input.Keyboard.KeyCodes;
 
     // --- build every texture in code ---
-    drawBackground(this);
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
     drawSprite(this, "bat_b",       BAT_B,       PALETTES.bat);
     drawSprite(this, "ledge",       LEDGE,       PALETTES.ledge);
@@ -493,7 +434,12 @@ class GameScene extends Phaser.Scene {
     this.worldLayer = this.add.layer();
     this.hudLayer = this.add.layer();
 
-    this.worldLayer.add(this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, "bg").setDepth(-10));
+    // Parallax: scrollFactor < 1 makes the background pan slower than the
+    // foreground as the camera tracks the player on a narrow/portrait
+    // viewport. Safe against exposed edges because the image spans the
+    // full world width -- a reduced scroll factor only pulls the visible
+    // slice inward, never past either end.
+    this.worldLayer.add(this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, "bg").setDepth(-10).setScrollFactor(0.4));
 
     // --- groups ---
     this.platforms = this.physics.add.staticGroup();
@@ -633,7 +579,7 @@ class GameScene extends Phaser.Scene {
     this.ovSub = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "16px", color: "#8ff9ff",
     }).setOrigin(0.5).setDepth(71).setResolution(2);
-    this.ovHint = this.add.text(0, 0, "Arrows / A,D to move    Space / Up / W to jump", {
+    this.ovHint = this.add.text(0, 0, IS_TOUCH ? "" : "Arrows / A,D to move    Space / Up / W to jump", {
       fontFamily: "monospace", fontSize: "12px", color: "#c9b8e8",
     }).setOrigin(0.5).setDepth(71).setResolution(2);
     hud.push(this.ovBg, this.ovTitle, this.ovSub, this.ovHint);
@@ -668,7 +614,7 @@ class GameScene extends Phaser.Scene {
     this.lastGroundedAt = 0;
 
     this.buildLayout();
-    this.showOverlay("ROOFTOP RUNNER", "Press SPACE to start");
+    this.showOverlay("ROOFTOP RUNNER", IS_TOUCH ? "Press \u25B6 to start" : "Press SPACE to start");
     this.updateHud();
   }
 
@@ -944,14 +890,14 @@ class GameScene extends Phaser.Scene {
     this.score += bonus;
     this.player.setVelocity(0, 0);
     this.updateHud();
-    this.showOverlay("LEVEL 1 COMPLETE", `+${bonus} time bonus    SPACE to continue`);
+    this.showOverlay("LEVEL 1 COMPLETE", `+${bonus} time bonus    ${IS_TOUCH ? "\u25B6" : "SPACE"} to continue`);
   }
 
   gameOver() {
     this.gameState = "gameover";
     this.player.setVelocity(0, 0);
     this.updateHud();
-    this.showOverlay("GAME OVER", `Score ${this.score}    Press SPACE to restart`);
+    this.showOverlay("GAME OVER", `Score ${this.score}    Press ${IS_TOUCH ? "\u25B6" : "SPACE"} to restart`);
   }
 
   /* ---- damage ---------------------------------------------------------- */
