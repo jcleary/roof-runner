@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 23</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 24</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -215,48 +215,11 @@ const CONFIG = {
 // Runner is now AI-generated pixel art, loaded as images (see preload()):
 // assets/sprites/player/run1-4.png (walk cycle) and jump.png.
 
-// Four coin shapes -- 8 x 8 each. Palette: c rim, h body, g highlight.
-// Shape (not just colour) tells the types apart for colourblind players too.
-const COIN_ROUND = [
-  "..cccc..",
-  ".chhhhc.",
-  "chhgghhc",
-  "chgggghc",
-  "chgggghc",
-  "chhgghhc",
-  ".chhhhc.",
-  "..cccc..",
-];
-const COIN_DIAMOND = [
-  "...cc...",
-  "..chhc..",
-  ".chgghc.",
-  "chgggghc",
-  "chgggghc",
-  ".chgghc.",
-  "..chhc..",
-  "...cc...",
-];
-const COIN_SQUARE = [
-  "cccccccc",
-  "chhhhhhc",
-  "chgggghc",
-  "chgggghc",
-  "chgggghc",
-  "chgggghc",
-  "chhhhhhc",
-  "cccccccc",
-];
-const COIN_STAR = [
-  "...gg...",
-  ".c.gg.c.",
-  "..chhc..",
-  "gghhhhgg",
-  "gghhhhgg",
-  "..chhc..",
-  ".c.gg.c.",
-  "...gg...",
-];
+// The four collectibles are now AI-generated pixel-art keys, loaded as
+// images (see preload()): assets/sprites/keys/coin_{round,diamond,square,
+// star}.png. Shape (not just colour) still tells the types apart for
+// colourblind players -- round/diamond/square/star bow shapes, matching
+// each type's colour below.
 
 // Bat -- 13 x 7. Palette: k body, w eye, m wing-membrane highlight. Two flap frames.
 const BAT_A = [
@@ -315,10 +278,10 @@ const PALETTES = {
    only by trial and error. Collecting one more than `target` empties the
    whole backpack and costs a life. */
 const COIN_TYPES = [
-  { key: "coin_round",   grid: COIN_ROUND,   name: "gold",  palette: { c:"#a9781a", h:"#ffcf3f", g:"#fff2b0" }, target: 3 },
-  { key: "coin_diamond", grid: COIN_DIAMOND, name: "cyan",  palette: { c:"#146b73", h:"#33e8ff", g:"#c8feff" }, target: 5 },
-  { key: "coin_square",  grid: COIN_SQUARE,  name: "pink",  palette: { c:"#7a1150", h:"#ff3ea5", g:"#ffd0ec" }, target: 6 },
-  { key: "coin_star",    grid: COIN_STAR,    name: "green", palette: { c:"#1f5c1f", h:"#6dff6d", g:"#e0ffe0" }, target: 4 },
+  { key: "coin_round",   name: "gold",  target: 3 },
+  { key: "coin_diamond", name: "cyan",  target: 5 },
+  { key: "coin_square",  name: "pink",  target: 6 },
+  { key: "coin_star",    name: "green", target: 4 },
 ];
 
 /* Fixed, hand-authored rooftop layout (from a player-drawn sketch), replacing
@@ -407,6 +370,10 @@ class GameScene extends Phaser.Scene {
     this.load.image("pane_gold", "assets/buildings/pane_gold.png");
     this.load.image("pane_orange", "assets/buildings/pane_orange.png");
     this.load.image("pane_dark", "assets/buildings/pane_dark.png");
+    this.load.image("coin_round", "assets/sprites/keys/coin_round.png");
+    this.load.image("coin_diamond", "assets/sprites/keys/coin_diamond.png");
+    this.load.image("coin_square", "assets/sprites/keys/coin_square.png");
+    this.load.image("coin_star", "assets/sprites/keys/coin_star.png");
   }
 
   create() {
@@ -416,7 +383,6 @@ class GameScene extends Phaser.Scene {
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
     drawSprite(this, "bat_b",       BAT_B,       PALETTES.bat);
     drawSprite(this, "door",        DOOR,        PALETTES.door);
-    COIN_TYPES.forEach((t) => drawSprite(this, t.key, t.grid, t.palette));
 
     this.anims.create({ key: "run",  frames: [{ key: "run1" }, { key: "run2" }, { key: "run3" }, { key: "run4" }], frameRate: 10, repeat: -1 });
     this.anims.create({ key: "flap", frames: [{ key: "bat_a" }, { key: "bat_b" }],       frameRate: 7, repeat: -1 });
