@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Rooftop Runner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0713'/%3E%3Crect x='3' y='14' width='9' height='15' fill='%23241a3d'/%3E%3Crect x='14' y='8' width='9' height='21' fill='%23241a3d'/%3E%3Crect x='24' y='17' width='6' height='12' fill='%23241a3d'/%3E%3Crect x='5' y='17' width='2' height='2' fill='%23ffd27a'/%3E%3Crect x='8' y='17' width='2' height='2' fill='%23ffd27a'/%3E%3Crect x='17' y='11' width='2' height='2' fill='%238ff9ff'/%3E%3Crect x='20' y='15' width='2' height='2' fill='%238ff9ff'/%3E%3Ccircle cx='16' cy='17' r='5' fill='%23ffcf3f' stroke='%23a9781a'/%3E%3C/svg%3E" />
 <style>
   :root {
     --bg0:#0a0713; --bg1:#150a24; --ink:#ffe9f4; --pink:#ff3ea5; --cyan:#8ff9ff;
@@ -17,10 +18,16 @@
       linear-gradient(180deg, var(--bg0), var(--bg1) 60%, #1c0b2e);
     color: var(--ink);
     font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    min-height: 100vh;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
   .wrap {
     max-width: 900px;
+    height: 100%;
     margin: 0 auto;
     padding: 22px 16px 40px;
     display: flex;
@@ -37,15 +44,19 @@
   }
   .goal { margin: 0; color: var(--cyan); font-size: 14px; text-align: center; }
   #game {
+    position: relative;
     width: 100%;
     max-width: 800px;
     aspect-ratio: 8 / 5;
+    flex: 0 1 auto;
+    min-height: 0;
     border: 2px solid #46265f;
     border-radius: 6px;
     overflow: hidden;
     box-shadow: 0 0 30px rgba(255,62,165,0.25), inset 0 0 40px rgba(0,0,0,0.5);
     background: #0a0713;
   }
+  #game canvas { display: block; width: 100% !important; height: 100% !important; }
   .legend {
     display: flex; flex-wrap: wrap; gap: 8px 18px;
     justify-content: center;
@@ -60,8 +71,25 @@
 
   /* on-screen touch controls -- hidden on desktop/mouse devices, shown on touch */
   .touch-controls { display: none; }
+  .tc-icon { width: 26px; height: 26px; display: block; }
   @media (hover: none) and (pointer: coarse) {
+    body { height: 100dvh; }
+    .wrap {
+      height: 100dvh;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      gap: 6px;
+    }
+    h1 { font-size: 18px; letter-spacing: 1px; }
+    .goal { display: none; }
     .legend { display: none; }
+    footer { display: none; }
+    #game {
+      flex: 1 1 auto;
+      max-width: 100%;
+      aspect-ratio: auto;
+      width: 100%;
+      height: 0; /* forces flex-basis to govern size, filling remaining space */
+    }
     .touch-controls {
       display: flex;
       width: 100%;
@@ -69,6 +97,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      flex: 0 0 auto;
     }
     .tc-group { display: flex; gap: 10px; }
     .tc-btn {
@@ -76,10 +105,10 @@
       touch-action: none;
       user-select: none;
       width: 64px; height: 64px;
-      border-radius: 12px;
+      border-radius: 14px;
       border: 2px solid #46265f;
       border-bottom-width: 4px;
-      background: #241a3d;
+      background: linear-gradient(180deg, #2c2049, #211739);
       color: var(--cyan);
       font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       font-size: 22px;
@@ -87,8 +116,8 @@
       box-shadow: 0 0 14px rgba(143,249,255,0.15);
     }
     .tc-btn:active { background: #33224f; border-bottom-width: 2px; transform: translateY(2px); }
-    .tc-btn.tc-jump { color: var(--pink); font-size: 13px; width: 78px; }
-    .tc-btn.tc-start { color: var(--pink); font-size: 12px; width: 78px; }
+    .tc-btn.tc-jump { color: var(--pink); width: 72px; height: 72px; box-shadow: 0 0 16px rgba(255,62,165,0.25); }
+    .tc-btn.tc-start { color: #6dff6d; font-size: 11px; width: 54px; height: 54px; letter-spacing: 1px; box-shadow: 0 0 14px rgba(109,255,109,0.2); }
   }
 </style>
 </head>
@@ -105,13 +134,21 @@
   </div>
   <div class="touch-controls" id="touchControls">
     <div class="tc-group">
-      <button type="button" class="tc-btn" id="btnLeft" aria-label="Move left">&larr;</button>
-      <button type="button" class="tc-btn" id="btnRight" aria-label="Move right">&rarr;</button>
+      <button type="button" class="tc-btn" id="btnLeft" aria-label="Move left">
+        <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M15 4 L7 12 L15 20 Z"/></svg>
+      </button>
+      <button type="button" class="tc-btn" id="btnRight" aria-label="Move right">
+        <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4 L17 12 L9 20 Z"/></svg>
+      </button>
     </div>
-    <button type="button" class="tc-btn tc-start" id="btnStart" aria-label="Start or restart">START</button>
-    <button type="button" class="tc-btn tc-jump" id="btnJump" aria-label="Jump">JUMP</button>
+    <button type="button" class="tc-btn tc-start" id="btnStart" aria-label="Start or restart">
+      <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:22px;height:22px;"><path d="M6 4 L20 12 L6 20 Z"/></svg>
+    </button>
+    <button type="button" class="tc-btn tc-jump" id="btnJump" aria-label="Jump">
+      <svg class="tc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:30px;height:30px;"><path d="M12 19 V5 M5 11 L12 4 L19 11"/></svg>
+    </button>
   </div>
-  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 13</footer>
+  <footer>Phaser 3 &bull; all art drawn in code at runtime &bull; build 14</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -127,7 +164,6 @@ const CONFIG = {
 
   GRAVITY: 1000,          // px/s^2  downward pull
   MOVE_SPEED: 215,        // px/s    horizontal run speed
-  WRAP_MARGIN: 20,         // px      how far off-screen before wrapping to the other side
   JUMP_VELOCITY: 540,     // px/s    upward impulse on jump
   COYOTE_MS: 100,         // grace window to still jump just after leaving a ledge
 
@@ -361,6 +397,38 @@ const LEVEL_LAYOUT = [
   { x: 560, y: 430, w: 150, coins: [0.2] },
 ];
 
+/* Make the camera follow `target` through a WxH world, zoomed so the full
+   world HEIGHT always fits the viewport. On a wide desktop window that shows
+   the whole world with room to spare (camera bounds just clamp it, static).
+   On a narrow/portrait viewport the visible width is less than the world's,
+   so the camera scrolls left/right as the target moves -- this is what gives
+   portrait-mode play its side-scroll, with no special-casing needed per
+   device: the same logic produces either outcome from the aspect ratio alone.
+
+   HUD/overlay text must NOT share that zoom (scrollFactor(0) cancels panning
+   but not zoom, so it would still shrink/grow and drift off-screen), so every
+   HUD object is added to `hudLayer` and every world object to `worldLayer`;
+   a second, unzoomed camera renders only the HUD layer on top. */
+function setupScrollingCamera(scene, target, worldW, worldH, worldLayer, hudLayer) {
+  const cam = scene.cameras.main;
+  cam.setBounds(0, 0, worldW, worldH);
+  cam.startFollow(target, true, 0.12, 0.12);
+  cam.ignore(hudLayer);
+
+  const uiCam = scene.cameras.add(0, 0, scene.scale.width, scene.scale.height);
+  uiCam.ignore(worldLayer);
+
+  const applyZoom = () => {
+    const zoom = Phaser.Math.Clamp(scene.scale.height / worldH, 0.5, 3);
+    cam.setZoom(zoom);
+    uiCam.setSize(scene.scale.width, scene.scale.height);
+  };
+  applyZoom();
+  scene.scale.on("resize", applyZoom);
+  scene.events.once("shutdown", () => scene.scale.off("resize", applyZoom));
+  return cam;
+}
+
 /* Draw a character-grid into a Phaser canvas texture, one fillRect per pixel. */
 function drawSprite(scene, key, grid, palette) {
   const PX = CONFIG.PX;
@@ -465,7 +533,12 @@ class GameScene extends Phaser.Scene {
     this.anims.create({ key: "run",  frames: [{ key: "runner_a" }, { key: "runner_b" }], frameRate: 9, repeat: -1 });
     this.anims.create({ key: "flap", frames: [{ key: "bat_a" }, { key: "bat_b" }],       frameRate: 7, repeat: -1 });
 
-    this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, "bg").setDepth(-10);
+    // --- layers: `worldLayer` holds every scrolling/zoomed gameplay object,
+    // `hudLayer` every screen-fixed UI object -- see setupScrollingCamera(). ---
+    this.worldLayer = this.add.layer();
+    this.hudLayer = this.add.layer();
+
+    this.worldLayer.add(this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, "bg").setDepth(-10));
 
     // --- groups ---
     this.platforms = this.physics.add.staticGroup();
@@ -476,10 +549,24 @@ class GameScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(60, 300, "runner_a").setDepth(10);
     this.player.body.setSize(16, 40, true);
     this.player.setMaxVelocity(CONFIG.MOVE_SPEED, 900);
+    this.worldLayer.add(this.player);
 
     this.physics.add.collider(this.player, this.platforms, null, this.canLandOnPlatform, this);
     this.physics.add.overlap(this.player, this.coins, this.onCoin, null, this);
     this.physics.add.overlap(this.player, this.bats,  this.onBat,  null, this);
+
+    setupScrollingCamera(this, this.player, CONFIG.WIDTH, CONFIG.HEIGHT, this.worldLayer, this.hudLayer);
+
+    // one sparkle-burst emitter per coin type (reused every pickup of that
+    // colour), so no attempt is made to swap an emitter's texture at runtime
+    this.coinBursts = COIN_TYPES.map((t) => {
+      const emitter = this.add.particles(0, 0, t.key, {
+        lifespan: 360, speed: { min: 60, max: 150 }, scale: { start: 0.55, end: 0 },
+        alpha: { start: 1, end: 0 }, quantity: 8, emitting: false,
+      }).setDepth(9);
+      this.worldLayer.add(emitter);
+      return emitter;
+    });
 
     // --- exit door: hidden until every coin colour hits its secret target,
     // then revealed on the top-right-most platform -- walking into it clears
@@ -488,6 +575,7 @@ class GameScene extends Phaser.Scene {
     this.door.body.setAllowGravity(false);
     this.door.body.setImmovable(true);
     this.door.body.enable = false;
+    this.worldLayer.add(this.door);
     this.physics.add.overlap(this.player, this.door, this.onDoorReached, null, this);
 
     // --- input (captured so the page never scrolls) ---
@@ -531,66 +619,88 @@ class GameScene extends Phaser.Scene {
     document.getElementById("btnJump")?.addEventListener("pointerdown", queueAction);
     document.getElementById("btnStart")?.addEventListener("pointerdown", queueAction);
 
-    // --- HUD ---
-    this.add.rectangle(CONFIG.WIDTH / 2, 16, CONFIG.WIDTH, 26, 0x0a0713, 0.55).setDepth(55);
+    // --- HUD (added to hudLayer -- the dedicated UI camera renders that
+    // layer unzoomed, so it stays crisp regardless of how far the gameplay
+    // camera is zoomed in on a narrow/portrait screen. Positions are fixed
+    // pixel offsets EXCEPT where noted, then layoutHud() stretches/re-centers
+    // the width-dependent bits to the real device width on every resize --
+    // without that, anything placed past a phone's actual width would just
+    // be cut off, since the UI camera's view is the real device size. ---
+    const hud = [];
+    this.hudBg = this.add.rectangle(0, 16, 100, 26, 0x0a0713, 0.55).setDepth(55);
     this.hud = this.add.text(12, 8, "", {
       fontFamily: "monospace", fontSize: "14px", color: "#ffe9f4",
-    }).setDepth(60).setScrollFactor(0).setResolution(2);
+    }).setDepth(60).setResolution(2);
+    hud.push(this.hudBg, this.hud);
 
     // --- backpack (shows what you've collected -- NEVER the secret target) ---
-    this.add.rectangle(CONFIG.WIDTH / 2, 50, CONFIG.WIDTH, 42, 0x0a0713, 0.55).setDepth(55);
-    this.add.text(10, 40, "BACKPACK", {
+    this.backpackBg = this.add.rectangle(0, 50, 100, 42, 0x0a0713, 0.55).setDepth(55);
+    this.backpackLabel = this.add.text(10, 40, "BACKPACK", {
       fontFamily: "monospace", fontSize: "11px", color: "#c9b8e8",
     }).setDepth(60).setResolution(2);
+    hud.push(this.backpackBg, this.backpackLabel);
     // a box is drawn around a coin's icon + count once you're holding its
     // exact secret target -- the only in-game hint that you've got it right,
     // shown and hidden purely as a function of this.collected (see updateHud)
-    this.backpackBoxes = COIN_TYPES.map((t, i) => {
-      const ix = 116 + i * 96;
-      return this.add.rectangle(ix + 14, 50, 74, 46)
-        .setStrokeStyle(3, 0x6dff6d)
-        .setDepth(61)
-        .setVisible(false);
+    this.backpackBoxes = COIN_TYPES.map(() => {
+      const box = this.add.rectangle(0, 50, 74, 46).setStrokeStyle(3, 0x6dff6d).setDepth(61).setVisible(false);
+      hud.push(box);
+      return box;
     });
-    this.backpackTexts = COIN_TYPES.map((t, i) => {
-      const ix = 116 + i * 96;
-      this.add.image(ix, 50, t.key).setDepth(60).setScale(1.6);
-      return this.add.text(ix + 20, 40, "0", {
+    this.backpackIcons = COIN_TYPES.map((t) => {
+      const icon = this.add.image(0, 50, t.key).setDepth(60).setScale(1.6);
+      hud.push(icon);
+      return icon;
+    });
+    this.backpackTexts = COIN_TYPES.map(() => {
+      const txt = this.add.text(0, 40, "0", {
         fontFamily: "monospace", fontSize: "24px", color: "#ffe9f4", fontStyle: "bold",
       }).setOrigin(0, 0.5).setDepth(60).setResolution(2);
+      hud.push(txt);
+      return txt;
     });
 
     // --- door hint banner (shown once every coin target is met; doesn't
     // freeze play -- the player just keeps running to reach the door) ---
-    this.doorHint = this.add.text(CONFIG.WIDTH / 2, 80, "ALL COINS COLLECTED -- GET TO THE DOOR!", {
+    this.doorHint = this.add.text(0, 80, "ALL COINS COLLECTED -- GET TO THE DOOR!", {
       fontFamily: "monospace", fontSize: "13px", color: "#6dff6d", fontStyle: "bold",
     }).setOrigin(0.5, 0).setDepth(60).setResolution(2).setStroke("#1a0a24", 4).setVisible(false);
+    hud.push(this.doorHint);
 
-    // --- overlay (title / game over / level clear) ---
-    this.ovBg = this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, CONFIG.WIDTH, CONFIG.HEIGHT, 0x0a0713, 0.78).setDepth(70);
-    this.ovTitle = this.add.text(CONFIG.WIDTH / 2, 178, "", {
+    // --- overlay (title / game over / level clear) -- sized/positioned to
+    // the real screen in layoutHud(), not the fixed world size, so it always
+    // fully covers the device's screen ---
+    this.ovBg = this.add.rectangle(0, 0, 100, 100, 0x0a0713, 0.78).setDepth(70);
+    this.ovTitle = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "40px", color: "#ff3ea5", fontStyle: "bold",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setStroke("#2a0f3a", 6);
-    this.ovSub = this.add.text(CONFIG.WIDTH / 2, 244, "", {
+    this.ovSub = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "16px", color: "#8ff9ff",
     }).setOrigin(0.5).setDepth(71).setResolution(2);
-    this.ovHint = this.add.text(CONFIG.WIDTH / 2, 300, "Arrows / A,D to move    Space / Up / W to jump", {
+    this.ovHint = this.add.text(0, 0, "Arrows / A,D to move    Space / Up / W to jump", {
       fontFamily: "monospace", fontSize: "12px", color: "#c9b8e8",
     }).setOrigin(0.5).setDepth(71).setResolution(2);
+    hud.push(this.ovBg, this.ovTitle, this.ovSub, this.ovHint);
 
     // --- overflow penalty banner (shown for CONFIG.PENALTY_MS when you over-collect) ---
-    this.penaltyLabel1 = this.add.text(CONFIG.WIDTH / 2, 116, "SORRY!", {
+    this.penaltyLabel1 = this.add.text(0, 0, "SORRY!", {
       fontFamily: "monospace", fontSize: "28px", color: "#ff3ea5", fontStyle: "bold",
     }).setOrigin(0.5).setDepth(72).setResolution(2).setStroke("#2a0f3a", 5).setVisible(false);
-    this.penaltyIcon = this.add.image(CONFIG.WIDTH / 2, 170, COIN_TYPES[0].key)
-      .setScale(3).setDepth(72).setVisible(false);
-    this.penaltyLabel2 = this.add.text(CONFIG.WIDTH / 2, 232, "", {
+    this.penaltyIcon = this.add.image(0, 0, COIN_TYPES[0].key).setScale(3).setDepth(72).setVisible(false);
+    this.penaltyLabel2 = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "22px", color: "#ff3ea5", fontStyle: "bold", align: "center",
       lineSpacing: 6,
     }).setOrigin(0.5).setDepth(72).setResolution(2).setStroke("#2a0f3a", 5).setVisible(false);
-    this.penaltySub = this.add.text(CONFIG.WIDTH / 2, 290, "Backpack emptied • life lost", {
+    this.penaltySub = this.add.text(0, 0, "Backpack emptied • life lost", {
       fontFamily: "monospace", fontSize: "14px", color: "#8ff9ff",
     }).setOrigin(0.5).setDepth(72).setResolution(2).setVisible(false);
+    hud.push(this.penaltyLabel1, this.penaltyIcon, this.penaltyLabel2, this.penaltySub);
+
+    this.hudLayer.add(hud);
+    this.layoutHud();
+    const onResizeLayoutHud = () => this.layoutHud();
+    this.scale.on("resize", onResizeLayoutHud);
+    this.events.once("shutdown", () => this.scale.off("resize", onResizeLayoutHud));
 
     // --- state ---
     this.gameState = "ready";   // ready | playing | levelclear | gameover
@@ -694,6 +804,7 @@ class GameScene extends Phaser.Scene {
     p.body.setSize(w, th);
     p.body.updateFromGameObject();
     this.platforms.add(p);
+    this.worldLayer.add(p);
     return p;
   }
 
@@ -725,6 +836,7 @@ class GameScene extends Phaser.Scene {
     c.body.setSize(16, 16, true);
     c.setData("slotIndex", slotIndex);
     c.setData("typeIndex", typeIndex);
+    this.worldLayer.add(c);
     // fake the spin by yo-yoing scaleX through zero
     this.tweens.add({ targets: c, scaleX: -1, duration: 520, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     slot.sprite = c;
@@ -788,11 +900,46 @@ class GameScene extends Phaser.Scene {
     b.body.setSize(30, 14, true);
     b.setVelocityX(vx);
     b.anims.play("flap");
+    this.worldLayer.add(b);
     this.tweens.add({ targets: b, y: y + 16, duration: 1200, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     return b;
   }
 
   /* ---- overlays / hud -------------------------------------------------- */
+
+  /* Repositions every HUD/overlay element against the REAL device size
+     (this.scale.width/height), not the fixed 800x500 world -- the UI camera
+     has no zoom, so anything placed past a phone's actual width would
+     otherwise be cut clean off. Called once at startup and again on every
+     resize (rotation, browser chrome showing/hiding, etc). */
+  layoutHud() {
+    const w = this.scale.width, h = this.scale.height;
+
+    this.hudBg.setPosition(w / 2, 16).setSize(w, 26);
+    this.backpackBg.setPosition(w / 2, 50).setSize(w, 42);
+    this.doorHint.setPosition(w / 2, 80);
+
+    // backpack icons: evenly spaced across the real width, clamped to the
+    // original 96px desktop spacing so they never spread out further than
+    // the design intended on a wide screen
+    const n = COIN_TYPES.length;
+    const spacing = Phaser.Math.Clamp((w - 60) / n, 56, 96);
+    const rowWidth = spacing * (n - 1);
+    const startX = Math.max(70, w / 2 - rowWidth / 2 + 36);
+    this.backpackBoxes.forEach((box, i) => box.setPosition(startX + i * spacing, 50));
+    this.backpackIcons.forEach((icon, i) => icon.setPosition(startX + i * spacing - 14, 50));
+    this.backpackTexts.forEach((txt, i) => txt.setPosition(startX + i * spacing + 6, 40));
+
+    // full-screen overlay (title / game over / level clear / penalty banner)
+    this.ovBg.setPosition(w / 2, h / 2).setSize(w, h);
+    this.ovTitle.setPosition(w / 2, h * 0.36);
+    this.ovSub.setPosition(w / 2, h * 0.49);
+    this.ovHint.setPosition(w / 2, h * 0.6);
+    this.penaltyLabel1.setPosition(w / 2, h * 0.23);
+    this.penaltyIcon.setPosition(w / 2, h * 0.34);
+    this.penaltyLabel2.setPosition(w / 2, h * 0.46);
+    this.penaltySub.setPosition(w / 2, h * 0.58);
+  }
 
   showOverlay(title, sub) {
     this.ovTitle.setText(title);
@@ -856,6 +1003,7 @@ class GameScene extends Phaser.Scene {
   loseLife(reposition) {
     this.lives--;
     this.updateHud();
+    this.cameras.main.shake(160, 0.008);
 
     if (this.lives <= 0) { this.gameOver(); return; }
 
@@ -884,6 +1032,7 @@ class GameScene extends Phaser.Scene {
     this.lives--;
     this.updateHud();
     this.player.setVelocity(0, 0);
+    this.cameras.main.shake(200, 0.012);
 
     if (this.lives <= 0) {
       this.collected = COIN_TYPES.map(() => 0);
@@ -944,6 +1093,8 @@ class GameScene extends Phaser.Scene {
       this.triggerOverflow(typeIndex);
       return;
     }
+
+    this.coinBursts[typeIndex].emitParticleAt(coin.x, coin.y, 8);
 
     this.collected[typeIndex] = willBe;
     this.score += CONFIG.COIN_SCORE;
@@ -1067,8 +1218,9 @@ class GameScene extends Phaser.Scene {
       this.player.setTexture("runner_a");
     }
 
-    // wrap around the sides instead of walking off the edge of the world
-    this.player.x = Phaser.Math.Wrap(this.player.x, -CONFIG.WRAP_MARGIN, CONFIG.WIDTH + CONFIG.WRAP_MARGIN);
+    // keep the player inside the scrollable world (the camera follows them
+    // through it on a narrow/portrait viewport, so there's no edge to wrap)
+    this.player.x = Phaser.Math.Clamp(this.player.x, 0, CONFIG.WIDTH);
 
     // fell into a gap
     if (this.player.y > CONFIG.HEIGHT + 60) {
@@ -1103,14 +1255,17 @@ class PuzzleScene extends Phaser.Scene {
     this.originX = (CONFIG.WIDTH - this.cols * this.cell) / 2;
     this.originY = 80;
 
-    this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, CONFIG.WIDTH, CONFIG.HEIGHT, 0x0a0713).setDepth(-10);
+    this.worldLayer = this.add.layer();
+    this.hudLayer = this.add.layer();
+
+    this.worldLayer.add(this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, CONFIG.WIDTH, CONFIG.HEIGHT, 0x0a0713).setDepth(-10));
 
     // floor + grid lines
-    this.add.rectangle(
+    this.worldLayer.add(this.add.rectangle(
       this.originX + (this.cols * this.cell) / 2,
       this.originY + (this.rows * this.cell) / 2,
       this.cols * this.cell, this.rows * this.cell, 0x1c1030
-    ).setStrokeStyle(2, 0x46265f).setDepth(0);
+    ).setStrokeStyle(2, 0x46265f).setDepth(0));
     const grid = this.add.graphics().setDepth(1);
     grid.lineStyle(1, 0x2a1a45, 0.6);
     for (let c = 1; c < this.cols; c++) {
@@ -1122,15 +1277,16 @@ class PuzzleScene extends Phaser.Scene {
       grid.lineTo(this.originX + this.cols * this.cell, this.originY + r * this.cell);
     }
     grid.strokePath();
+    this.worldLayer.add(grid);
 
     // the outer ring of cells is a player-only buffer -- boxes can never be
     // pushed into it, so there's always room to walk around behind a box
     // even after it's been pushed flush against what used to be a dead end
-    this.add.rectangle(
+    this.worldLayer.add(this.add.rectangle(
       this.originX + (this.cols * this.cell) / 2,
       this.originY + (this.rows * this.cell) / 2,
       (this.cols - 2) * this.cell, (this.rows - 2) * this.cell
-    ).setStrokeStyle(1, 0x3a2a5a, 0.8).setDepth(1);
+    ).setStrokeStyle(1, 0x3a2a5a, 0.8).setDepth(1));
 
     // target squares -- middle of the room. Which number belongs on which
     // square is a fixed secret (not shown) -- solving is trial and error via
@@ -1141,8 +1297,9 @@ class PuzzleScene extends Phaser.Scene {
     this.targets = secretOrder.map((num, i) => {
       const row = targetRow, col = targetStartCol + i;
       const cx = this.cellCenterX(col), cy = this.cellCenterY(row);
-      this.add.rectangle(cx, cy, this.cell - 8, this.cell - 8, 0x241a3d).setStrokeStyle(2, 0x48f2c2).setDepth(2);
+      this.worldLayer.add(this.add.rectangle(cx, cy, this.cell - 8, this.cell - 8, 0x241a3d).setStrokeStyle(2, 0x48f2c2).setDepth(2));
       const light = this.add.circle(cx, cy + this.cell * 0.58, 8, 0x333048).setStrokeStyle(2, 0x1a0a24).setDepth(3);
+      this.worldLayer.add(light);
       return { num, row, col, light, solved: false };
     });
 
@@ -1157,6 +1314,7 @@ class PuzzleScene extends Phaser.Scene {
         fontFamily: "monospace", fontSize: "24px", color: "#1a0a24", fontStyle: "bold",
       }).setOrigin(0.5).setResolution(2);
       c.add([img, label]);
+      this.worldLayer.add(c);
       return { num, row, col, obj: c };
     });
 
@@ -1166,6 +1324,9 @@ class PuzzleScene extends Phaser.Scene {
       this.cellCenterX(this.playerCell.col), this.cellCenterY(this.playerCell.row),
       this.cell * 0.28, 0xff3ea5
     ).setStrokeStyle(2, 0x2a0f3a).setDepth(6);
+    this.worldLayer.add(this.playerObj);
+
+    setupScrollingCamera(this, this.playerObj, CONFIG.WIDTH, CONFIG.HEIGHT, this.worldLayer, this.hudLayer);
 
     // input
     this.k = this.input.keyboard.addKeys({
@@ -1176,27 +1337,50 @@ class PuzzleScene extends Phaser.Scene {
     this.moving = false;
     this.solved = false;
 
-    // HUD
-    this.add.rectangle(CONFIG.WIDTH / 2, 16, CONFIG.WIDTH, 26, 0x0a0713, 0.55).setDepth(55);
-    this.add.text(12, 8, `SCORE ${this.carriedScore}`, {
+    // HUD (added to hudLayer, rendered by the unzoomed UI camera -- see
+    // setupScrollingCamera()). Width-dependent positions are finished in
+    // layoutHud(), against the real device size, not the fixed world size.
+    const hud = [];
+    this.hudBg = this.add.rectangle(0, 16, 100, 26, 0x0a0713, 0.55).setDepth(55);
+    this.scoreText = this.add.text(12, 8, `SCORE ${this.carriedScore}`, {
       fontFamily: "monospace", fontSize: "14px", color: "#ffe9f4",
     }).setDepth(60).setResolution(2);
-    this.add.text(CONFIG.WIDTH / 2, 8, "LEVEL 2 -- CRACK THE SECRET BOX ORDER", {
+    this.levelLabel = this.add.text(0, 8, "LEVEL 2 -- CRACK THE SECRET BOX ORDER", {
       fontFamily: "monospace", fontSize: "13px", color: "#8ff9ff", fontStyle: "bold",
     }).setOrigin(0.5, 0).setDepth(60).setResolution(2);
+    hud.push(this.hudBg, this.scoreText, this.levelLabel);
 
     // win overlay
-    this.ovBg = this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, CONFIG.WIDTH, CONFIG.HEIGHT, 0x0a0713, 0.82)
-      .setDepth(70).setVisible(false);
-    this.ovTitle = this.add.text(CONFIG.WIDTH / 2, 175, "LEVEL 2 COMPLETE", {
+    this.ovBg = this.add.rectangle(0, 0, 100, 100, 0x0a0713, 0.82).setDepth(70).setVisible(false);
+    this.ovTitle = this.add.text(0, 0, "LEVEL 2 COMPLETE", {
       fontFamily: "monospace", fontSize: "36px", color: "#ff3ea5", fontStyle: "bold",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setStroke("#2a0f3a", 6).setVisible(false);
-    this.ovCode = this.add.text(CONFIG.WIDTH / 2, 225, "", {
+    this.ovCode = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "24px", color: "#ffcf3f", fontStyle: "bold",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setStroke("#2a0f3a", 5).setVisible(false);
-    this.ovSub = this.add.text(CONFIG.WIDTH / 2, 265, "Press any move key to play again", {
+    this.ovSub = this.add.text(0, 0, "Press any move key to play again", {
       fontFamily: "monospace", fontSize: "16px", color: "#8ff9ff",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setVisible(false);
+    hud.push(this.ovBg, this.ovTitle, this.ovCode, this.ovSub);
+
+    this.hudLayer.add(hud);
+    this.layoutHud();
+    const onResizeLayoutHud = () => this.layoutHud();
+    this.scale.on("resize", onResizeLayoutHud);
+    this.events.once("shutdown", () => this.scale.off("resize", onResizeLayoutHud));
+  }
+
+  layoutHud() {
+    const w = this.scale.width, h = this.scale.height;
+    // on a narrow screen the long level title would overlap the score at the
+    // same baseline, so it drops to its own row just under the bar instead
+    const narrow = w < 500;
+    this.hudBg.setPosition(w / 2, 16).setSize(w, 26);
+    this.levelLabel.setPosition(w / 2, narrow ? 30 : 8).setFontSize(narrow ? 11 : 13);
+    this.ovBg.setPosition(w / 2, h / 2).setSize(w, h);
+    this.ovTitle.setPosition(w / 2, h * 0.35);
+    this.ovCode.setPosition(w / 2, h * 0.45);
+    this.ovSub.setPosition(w / 2, h * 0.53);
   }
 
   cellCenterX(col) { return this.originX + col * this.cell + this.cell / 2; }
@@ -1304,11 +1488,11 @@ new Phaser.Game({
   roundPixels: true,
   backgroundColor: "#0a0713",
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     parent: "game",
-    width: CONFIG.WIDTH,
-    height: CONFIG.HEIGHT,
+    width: "100%",
+    height: "100%",
   },
   physics: {
     default: "arcade",
