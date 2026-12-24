@@ -94,6 +94,12 @@
       display: flex;
       width: 100%;
       max-width: 800px;
+      /* Extra side padding beyond .wrap's own, so the outer two buttons sit
+         well clear of the screen's physical edge -- flush against it, a
+         press there can get eaten by the OS/browser's own edge-swipe
+         gesture (back/forward navigation, app switching) instead of
+         reaching the page, which reads as "the button didn't respond." */
+      padding: 0 22px;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
@@ -151,7 +157,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 33</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 34</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
