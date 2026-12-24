@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 32</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 33</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -305,11 +305,31 @@ const LEVEL_LAYOUT = [
 function bindTouchHold(id, onDown, onUp) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.addEventListener("pointerdown", (e) => { e.preventDefault(); onDown(); });
+  el.addEventListener("pointerdown", (e) => { e.preventDefault(); requestMobileFullscreen(); onDown(); });
   el.addEventListener("pointerup",   (e) => { e.preventDefault(); onUp(); });
   el.addEventListener("pointercancel", onUp);
   el.addEventListener("pointerleave",  onUp);
 }
+
+/* On a phone, going fullscreen hides the browser's own address bar / nav
+   bar from behind the on-screen controls, so a tap near an edge can't land
+   on browser chrome instead of a button. Only ever asked for once, from the
+   very first touch-button press (a real user gesture, required by the
+   Fullscreen API) -- if the browser refuses (unsupported, already
+   fullscreen, blocked by an iframe) that's silently fine either way. */
+let fullscreenRequested = false;
+function requestMobileFullscreen() {
+  if (fullscreenRequested || !IS_TOUCH || document.fullscreenElement) return;
+  fullscreenRequested = true;
+  const el = document.documentElement;
+  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+  request?.call(el)?.catch?.(() => {});
+}
+// If the player (or their OS) backs out of fullscreen, allow the next touch
+// to ask again rather than giving up on it for the rest of the session.
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) fullscreenRequested = false;
+});
 
 function setupScrollingCamera(scene, target, worldW, worldH, worldLayer, hudLayer) {
   const cam = scene.cameras.main;
@@ -492,7 +512,7 @@ class GameScene extends Phaser.Scene {
     bindTouchHold("btnRight",  () => this.touchRight = true,  () => this.touchRight = false);
     bindTouchHold("btnCrouch", () => this.touchCrouch = true, () => this.touchCrouch = false);
 
-    const queueAction = (e) => { e.preventDefault(); this.touchAction = true; };
+    const queueAction = (e) => { e.preventDefault(); requestMobileFullscreen(); this.touchAction = true; };
     document.getElementById("btnJump")?.addEventListener("pointerdown", queueAction);
     // any touch button also starts/restarts the game, same as any keyboard key
     ["btnLeft", "btnRight", "btnCrouch", "btnJump"].forEach((id) => {
