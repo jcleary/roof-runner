@@ -99,7 +99,6 @@
       gap: 10px;
       flex: 0 0 auto;
     }
-    .tc-group { display: flex; gap: 34px; }
     .tc-btn {
       -webkit-tap-highlight-color: transparent;
       touch-action: none;
@@ -134,17 +133,17 @@
     <span><b>Backpack</b> each colour has a secret exact target &mdash; over-collect and you lose it all + a life</span>
   </div>
   <div class="touch-controls" id="touchControls">
-    <div class="tc-group">
-      <!-- Glyphs: Google Material Icons (arrow_back/forward/upward, expand_more),
-           Apache-2.0. Source copies in assets/icons/, see assets/icons/ATTRIBUTION.md.
-           Inlined (not <img>) so CSS `color` tints each per button. -->
-      <button type="button" class="tc-btn" id="btnLeft" aria-label="Move left">
-        <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-      </button>
-      <button type="button" class="tc-btn" id="btnRight" aria-label="Move right">
-        <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
-      </button>
-    </div>
+    <!-- Glyphs: Google Material Icons (arrow_back/forward/upward, expand_more),
+         Apache-2.0. Source copies in assets/icons/, see assets/icons/ATTRIBUTION.md.
+         Inlined (not <img>) so CSS `color` tints each per button. All 4 are
+         direct children of .touch-controls (not grouped) so space-between
+         gives every gap between them the same width. -->
+    <button type="button" class="tc-btn" id="btnLeft" aria-label="Move left">
+      <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+    </button>
+    <button type="button" class="tc-btn" id="btnRight" aria-label="Move right">
+      <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+    </button>
     <button type="button" class="tc-btn tc-crouch" id="btnCrouch" aria-label="Crouch">
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:26px;height:26px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
     </button>
@@ -152,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 27</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 28</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -649,24 +648,32 @@ class GameScene extends Phaser.Scene {
     this.collected = COIN_TYPES.map(() => 0);
     this.nextRespawnCheck = 0;
 
-    // bats: more and faster each level
-    const batCount = Math.min(CONFIG.MAX_BATS, CONFIG.BASE_BATS + (this.level - 1));
-    const batSpeed = CONFIG.BAT_SPEED + (this.level - 1) * 15;
-    for (let i = 0; i < batCount; i++) {
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      this.makeBat(
-        Phaser.Math.Between(140, 760),
-        Phaser.Math.Between(110, 300),
-        dir * batSpeed
-      );
-    }
-
-    // park the player on the first rooftop
+    // park the player on the first rooftop -- done before the bats spawn
+    // below, since their spawn position is relative to the player's (so the
+    // camera, which follows the player, is already where it should be)
     this.player.setPosition(this.spawnX, this.spawnY);
     this.player.setVelocity(0, 0);
     this.player.setFlipX(false);
     this.player.anims.stop();
     this.player.setTexture("run1");
+
+    // bats: more and faster each level. Spawned just outside the CURRENT
+    // camera viewport (not a fixed world position), in the direction they'll
+    // be flying FROM, so they always fly in from an edge the player can
+    // actually see rather than popping up already visible -- same reasoning
+    // as the viewport-relative wrap in update().
+    const batCount = Math.min(CONFIG.MAX_BATS, CONFIG.BASE_BATS + (this.level - 1));
+    const batSpeed = CONFIG.BAT_SPEED + (this.level - 1) * 15;
+    const view = this.cameras.main.worldView;
+    for (let i = 0; i < batCount; i++) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const x = dir > 0 ? view.left - 40 : view.right + 40;
+      this.makeBat(
+        Phaser.Math.Clamp(x, 10, CONFIG.WIDTH - 10),
+        Phaser.Math.Between(110, 300),
+        dir * batSpeed
+      );
+    }
 
     this.timeLeft = Math.max(CONFIG.MIN_TIME, CONFIG.START_TIME - (this.level - 1) * CONFIG.TIME_STEP);
     this.invulnUntil = 0;
@@ -1067,10 +1074,24 @@ class GameScene extends Phaser.Scene {
     const startPressed = this.startKeyPressed || touchActionJD;
     this.startKeyPressed = false;
 
-    // bats always drift + wrap so the title screen has life
-    this.physics.world.wrap(this.bats, 40);
+    // Bats always drift + wrap so the title screen has life. Wrapping at the
+    // fixed WORLD bounds (0..CONFIG.WIDTH) looks right on desktop, where the
+    // whole world is visible at once, but on a narrow/portrait screen the
+    // camera only shows a scrolled, zoomed-in slice of it -- wrapping at the
+    // world edges would pop a bat in or out somewhere the player can't see,
+    // instead of it flying in from the edge of what's actually on screen.
+    // Wrap at the CURRENT camera viewport's edges instead, so it's always
+    // relative to what the player can see, on any screen size.
+    const view = this.cameras.main.worldView;
+    const batMargin = 40;
     this.bats.children.iterate((b) => {
-      if (b) b.setFlipX(b.body.velocity.x < 0);
+      if (!b) return;
+      if (b.body.velocity.x > 0 && b.x > view.right + batMargin) {
+        b.x = view.left - batMargin;
+      } else if (b.body.velocity.x < 0 && b.x < view.left - batMargin) {
+        b.x = view.right + batMargin;
+      }
+      b.setFlipX(b.body.velocity.x < 0);
     });
 
     if (this.gameState === "ready") {
