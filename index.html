@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 28</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 29</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -380,6 +380,13 @@ class GameScene extends Phaser.Scene {
 
   create() {
     const KC = Phaser.Input.Keyboard.KeyCodes;
+
+    // Arcade Physics defaults its world bounds to the canvas's current size
+    // (the Scale Manager's live width/height), not this game's fixed
+    // CONFIG.WIDTH/HEIGHT world -- they only match by coincidence. Anything
+    // relying on the real bounds (bat wrap included) needs them set
+    // explicitly, or it wraps at whatever the canvas happened to measure.
+    this.physics.world.setBounds(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
 
     // --- build every texture in code ---
     drawSprite(this, "bat_a",       BAT_A,       PALETTES.bat);
@@ -657,22 +664,19 @@ class GameScene extends Phaser.Scene {
     this.player.anims.stop();
     this.player.setTexture("run1");
 
-    // bats: more and faster each level. Spawned just outside the CURRENT
-    // camera viewport (not a fixed world position), in the direction they'll
-    // be flying FROM, so they always fly in from an edge the player can
-    // actually see rather than popping up already visible -- same reasoning
-    // as the viewport-relative wrap in update().
+    // bats: more and faster each level. Spawned just outside the world's own
+    // edges (the playable area), in the direction they'll be flying FROM, so
+    // they fly in rather than popping up already visible. Same-direction
+    // bats are staggered further out one after another so they don't spawn
+    // stacked on top of each other.
     const batCount = Math.min(CONFIG.MAX_BATS, CONFIG.BASE_BATS + (this.level - 1));
     const batSpeed = CONFIG.BAT_SPEED + (this.level - 1) * 15;
-    const view = this.cameras.main.worldView;
+    let leftQueue = 0, rightQueue = 0;
     for (let i = 0; i < batCount; i++) {
       const dir = Math.random() < 0.5 ? -1 : 1;
-      const x = dir > 0 ? view.left - 40 : view.right + 40;
-      this.makeBat(
-        Phaser.Math.Clamp(x, 10, CONFIG.WIDTH - 10),
-        Phaser.Math.Between(110, 300),
-        dir * batSpeed
-      );
+      const stagger = (dir > 0 ? leftQueue++ : rightQueue++) * 70;
+      const x = dir > 0 ? -40 - stagger : CONFIG.WIDTH + 40 + stagger;
+      this.makeBat(x, Phaser.Math.Between(110, 300), dir * batSpeed);
     }
 
     this.timeLeft = Math.max(CONFIG.MIN_TIME, CONFIG.START_TIME - (this.level - 1) * CONFIG.TIME_STEP);
@@ -1074,23 +1078,16 @@ class GameScene extends Phaser.Scene {
     const startPressed = this.startKeyPressed || touchActionJD;
     this.startKeyPressed = false;
 
-    // Bats always drift + wrap so the title screen has life. Wrapping at the
-    // fixed WORLD bounds (0..CONFIG.WIDTH) looks right on desktop, where the
-    // whole world is visible at once, but on a narrow/portrait screen the
-    // camera only shows a scrolled, zoomed-in slice of it -- wrapping at the
-    // world edges would pop a bat in or out somewhere the player can't see,
-    // instead of it flying in from the edge of what's actually on screen.
-    // Wrap at the CURRENT camera viewport's edges instead, so it's always
-    // relative to what the player can see, on any screen size.
-    const view = this.cameras.main.worldView;
-    const batMargin = 40;
+    // Bats always drift + wrap so the title screen has life. Wrap at the
+    // world's own edges (the playable area), not the current camera
+    // viewport -- wrapping at the viewport meant a bat leaving one side of
+    // the screen immediately reappeared on the other side of that SAME
+    // visible slice, so once dodged it was never really gone. Wrapping at
+    // the world edges instead means a bat can genuinely be off-screen for a
+    // while (while the camera is scrolled elsewhere) before flying back in.
+    this.physics.world.wrap(this.bats, 40);
     this.bats.children.iterate((b) => {
       if (!b) return;
-      if (b.body.velocity.x > 0 && b.x > view.right + batMargin) {
-        b.x = view.left - batMargin;
-      } else if (b.body.velocity.x < 0 && b.x < view.left - batMargin) {
-        b.x = view.right + batMargin;
-      }
       b.setFlipX(b.body.velocity.x < 0);
     });
 
