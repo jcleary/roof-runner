@@ -151,7 +151,7 @@
       <svg class="tc-icon" viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
     </button>
   </div>
-  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 30</footer>
+  <footer>Phaser 3 &bull; environment art drawn in code, player sprite AI-generated &bull; build 31</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -1309,10 +1309,6 @@ class PuzzleScene extends Phaser.Scene {
     bindTouchHold("btnRight",  setDir("right"), clearDir("right"));
     bindTouchHold("btnJump",   setDir("up"),    clearDir("up"));
     bindTouchHold("btnCrouch", setDir("down"),  clearDir("down"));
-    this.touchRestart = false;
-    ["btnLeft", "btnRight", "btnJump", "btnCrouch"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("pointerdown", () => { this.touchRestart = true; });
-    });
 
     // HUD (added to hudLayer, rendered by the unzoomed UI camera -- see
     // setupScrollingCamera()). Width-dependent positions are finished in
@@ -1335,7 +1331,7 @@ class PuzzleScene extends Phaser.Scene {
     this.ovCode = this.add.text(0, 0, "", {
       fontFamily: "monospace", fontSize: "24px", color: "#ffcf3f", fontStyle: "bold",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setStroke("#2a0f3a", 5).setVisible(false);
-    this.ovSub = this.add.text(0, 0, "Press any move key to play again", {
+    this.ovSub = this.add.text(0, 0, "You did it!", {
       fontFamily: "monospace", fontSize: "16px", color: "#8ff9ff",
     }).setOrigin(0.5).setDepth(71).setResolution(2).setVisible(false);
     hud.push(this.ovBg, this.ovTitle, this.ovCode, this.ovSub);
@@ -1373,14 +1369,9 @@ class PuzzleScene extends Phaser.Scene {
   update() {
     const J = Phaser.Input.Keyboard.JustDown;
 
-    if (this.solved) {
-      if (J(this.k.left) || J(this.k.right) || J(this.k.up) || J(this.k.down)
-          || J(this.k.a) || J(this.k.d) || J(this.k.w) || J(this.k.s) || this.touchRestart) {
-        this.touchRestart = false;
-        this.scene.start("game");
-      }
-      return;
-    }
+    // The game is never replayed, so once the code is cracked the solved
+    // overlay (with the code on it) just stays up for good -- no restart.
+    if (this.solved) return;
 
     if (this.moving) return;
 
@@ -1395,7 +1386,13 @@ class PuzzleScene extends Phaser.Scene {
     this.tryMove(dr, dc);
   }
 
+  // The plow's art faces the viewer (down) by default; rotate it to face
+  // whichever direction the player is pushing in.
+  static FACING_ANGLE = { "1,0": 0, "-1,0": 180, "0,1": -90, "0,-1": 90 };
+
   tryMove(dr, dc) {
+    this.playerObj.setAngle(PuzzleScene.FACING_ANGLE[`${dr},${dc}`]);
+
     const nr = this.playerCell.row + dr, nc = this.playerCell.col + dc;
     if (!this.inPlayerBounds(nr, nc)) return;
 
